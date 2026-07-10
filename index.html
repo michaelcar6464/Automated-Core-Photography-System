@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Automated Core Photography System</title>
+  <meta name="description" content="Automated drill-core photography with OCR-based filenaming for mineral exploration." />
+  <style>
+    /* ---------------- Reset + tokens ---------------- */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:         #f7f6f3;
+      --surface:    #ffffff;
+      --border:     #e2e0da;
+      --ink:        #17181a;
+      --ink-soft:   #4b4f55;
+      --ink-mute:   #77797d;
+      --primary:    #1f2937;   /* slate 800 */
+      --accent:     #b45309;   /* amber 700 - copper / mineral tone */
+      --accent-tint:#fdf3e3;
+      --shadow:     0 1px 2px rgba(15, 23, 42, 0.04),
+                    0 8px 24px rgba(15, 23, 42, 0.06);
+      --radius:     14px;
+      --max:        1080px;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
+                   Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+
+    /* ---------------- Nav ---------------- */
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(247, 246, 243, 0.85);
+      backdrop-filter: saturate(1.4) blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    nav .wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 14px; padding-bottom: 14px;
+    }
+    .brand {
+      font-weight: 700; letter-spacing: -0.01em;
+      display: inline-flex; align-items: center; gap: 8px;
+      color: var(--ink);
+    }
+    .brand .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-tint);
+    }
+    nav ul { display: flex; gap: 22px; list-style: none; }
+    nav ul a { color: var(--ink-soft); font-size: 15px; }
+    nav ul a:hover { color: var(--ink); text-decoration: none; }
+    @media (max-width: 640px) { nav ul { display: none; } }
+
+    /* ---------------- Hero ---------------- */
+    header.hero { padding: 84px 0 56px; }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--accent); font-weight: 600;
+      background: var(--accent-tint);
+      padding: 6px 12px; border-radius: 999px;
+      margin-bottom: 22px;
+    }
+    h1 {
+      font-size: clamp(38px, 6vw, 60px);
+      line-height: 1.05; letter-spacing: -0.03em;
+      color: var(--ink); font-weight: 700;
+      max-width: 800px;
+    }
+    .tagline {
+      margin-top: 20px; font-size: clamp(17px, 2vw, 20px);
+      color: var(--ink-soft); max-width: 640px;
+    }
+    .cta-row { margin-top: 32px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 15px; font-weight: 500;
+      padding: 12px 20px; border-radius: 10px;
+      transition: transform .05s ease, background .15s ease;
+    }
+    .btn-primary {
+      background: var(--primary); color: #fff;
+    }
+    .btn-primary:hover { background: #0f172a; text-decoration: none; }
+    .btn-ghost {
+      background: transparent; color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--surface); text-decoration: none; }
+
+    /* ---------------- Sections ---------------- */
+    section { padding: 64px 0; }
+    section h2 {
+      font-size: clamp(24px, 3vw, 32px);
+      letter-spacing: -0.02em; font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    section .lede {
+      font-size: 17px; color: var(--ink-soft);
+      max-width: 640px; margin-bottom: 40px;
+    }
+
+    /* ---------------- Pipeline (3 steps) ---------------- */
+    .pipeline {
+      display: grid; gap: 16px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @media (max-width: 800px) { .pipeline { grid-template-columns: 1fr; } }
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .step-num {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--accent);
+      margin-bottom: 12px;
+    }
+    .step h3 {
+      font-size: 18px; font-weight: 600; margin-bottom: 8px;
+      color: var(--ink);
+    }
+    .step p { color: var(--ink-soft); font-size: 15px; }
+
+    /* ---------------- Prototypes ---------------- */
+    .prototypes {
+      display: grid; gap: 20px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @media (max-width: 720px) { .prototypes { grid-template-columns: 1fr; } }
+    .proto {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+    .proto .tag {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--ink-mute);
+      margin-bottom: 8px;
+    }
+    .proto h3 {
+      font-size: 22px; font-weight: 700;
+      color: var(--ink); margin-bottom: 10px;
+      letter-spacing: -0.01em;
+    }
+    .proto p { color: var(--ink-soft); margin-bottom: 18px; }
+    .proto ul {
+      list-style: none; display: grid; gap: 8px;
+      font-size: 14px; color: var(--ink-soft);
+    }
+    .proto ul li { display: flex; gap: 10px; }
+    .proto ul li::before {
+      content: ""; flex: 0 0 6px; height: 6px; border-radius: 50%;
+      background: var(--accent); margin-top: 9px;
+    }
+
+    /* ---------------- Placeholder blocks ---------------- */
+    .placeholder {
+      background: var(--surface);
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--ink-mute);
+    }
+    .placeholder.video {
+      aspect-ratio: 16 / 9;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .placeholder .icon {
+      font-size: 42px; opacity: 0.5; margin-bottom: 14px;
+      line-height: 1;
+    }
+    .placeholder .title {
+      font-size: 16px; font-weight: 600;
+      color: var(--ink-soft); margin-bottom: 6px;
+    }
+    .placeholder .hint {
+      font-size: 14px; color: var(--ink-mute);
+      max-width: 460px; margin: 0 auto;
+    }
+    .placeholder code {
+      background: #efece5;
+      padding: 2px 6px; border-radius: 4px;
+      font-size: 13px; color: var(--ink);
+    }
+
+    .photo-grid {
+      display: grid; gap: 16px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @media (max-width: 720px) { .photo-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .photo-grid { grid-template-columns: 1fr; } }
+    .photo-grid .placeholder {
+      aspect-ratio: 4 / 3;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 20px;
+    }
+
+    /* ---------------- Filename example ---------------- */
+    .example {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      display: grid; gap: 18px;
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 720px) { .example { grid-template-columns: 1fr; } }
+    .example h4 {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--ink-mute);
+      margin-bottom: 10px;
+    }
+    .example code {
+      display: block; padding: 14px 16px;
+      background: #0f172a; color: #e5e7eb;
+      border-radius: 8px; font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-x: auto;
+    }
+    .example .highlight { color: #fbbf24; }
+
+    /* ---------------- Team ---------------- */
+    .team {
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @media (max-width: 640px) { .team { grid-template-columns: 1fr; } }
+    .role {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex; gap: 14px; align-items: center;
+    }
+    .role .role-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--accent-tint); color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; flex: 0 0 32px;
+    }
+    .role h4 {
+      font-size: 15px; font-weight: 600; margin-bottom: 2px;
+    }
+    .role p {
+      font-size: 13px; color: var(--ink-mute); line-height: 1.4;
+    }
+
+    /* ---------------- Footer ---------------- */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0 48px;
+      color: var(--ink-mute); font-size: 14px;
+    }
+    footer .wrap {
+      display: flex; justify-content: space-between; flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ============ Nav ============ -->
+  <nav>
+    <div class="wrap">
+      <span class="brand"><span class="dot"></span>Core Logging</span>
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#prototypes">Prototypes</a></li>
+        <li><a href="#demo">Demo</a></li>
+        <li><a href="#photos">Photos</a></li>
+        <li><a href="https://github.com/michaelcar6464/Automated-Core-Photography-System">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ============ Hero ============ -->
+  <header class="hero">
+    <div class="wrap">
+      <span class="eyebrow">Mineral Exploration · Automated Core Photography</span>
+      <h1>Faster, cleaner drill-core logging.</h1>
+      <p class="tagline">
+        An automated table-camera system that captures overhead photos of
+        drill-core boxes, reads a whiteboard with OCR, and names + files
+        every image for you &mdash; replacing a slow, error-prone manual
+        workflow.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary"
+           href="https://github.com/michaelcar6464/Automated-Core-Photography-System">
+          View on GitHub &rarr;
+        </a>
+        <a class="btn btn-ghost" href="#demo">Watch the demo</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ How it works ============ -->
+  <section id="how">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="lede">
+        Three steps, one command. The stream stays live while you work; press
+        Enter to save a full-quality capture at any moment.
+      </p>
+      <div class="pipeline">
+        <div class="step">
+          <div class="step-num">Step 1</div>
+          <h3>Capture</h3>
+          <p>
+            Overhead photo of up to three drill-core boxes, from a
+            smartphone (RTSP) or a Raspberry Pi camera.
+          </p>
+        </div>
+        <div class="step">
+          <div class="step-num">Step 2</div>
+          <h3>Read the board</h3>
+          <p>
+            OCR extracts <em>Hole ID</em>, <em>Box</em>, <em>Depth</em>,
+            <em>Date</em>, and <em>Notes</em> from the whiteboard in-frame.
+          </p>
+        </div>
+        <div class="step">
+          <div class="step-num">Step 3</div>
+          <h3>Name &amp; file</h3>
+          <p>
+            The image is renamed with your template and dropped into a
+            per-hole folder on your laptop. No manual entry.
+          </p>
+        </div>
+      </div>
+
+      <div class="example" style="margin-top: 28px;">
+        <div>
+          <h4>Template</h4>
+          <code>{HoleID}_{Box}_{Depth}_{Date}<span class="highlight">.jpg</span></code>
+        </div>
+        <div>
+          <h4>Result</h4>
+          <code>DH24_Box03_125-130m_2026-07-10<span class="highlight">.jpg</span></code>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Prototypes ============ -->
+  <section id="prototypes">
+    <div class="wrap">
+      <h2>Two prototypes, one codebase</h2>
+      <p class="lede">
+        Swap between them by changing a single line in the config file.
+        Everything downstream &mdash; OCR, naming, storage &mdash; is identical.
+      </p>
+      <div class="prototypes">
+        <div class="proto">
+          <span class="tag">Prototype 1</span>
+          <h3>Smartphone via RTSP</h3>
+          <p>
+            iOS phone running <strong>IP Camera Lite</strong> publishes an
+            authenticated RTSP stream. The desktop app connects once, keeps
+            the stream warm, and grabs the freshest frame on Enter.
+          </p>
+          <ul>
+            <li>Authenticated RTSP over Wi-Fi</li>
+            <li>Full-quality lossless-capable saves</li>
+            <li>Background reader = always fresh frame</li>
+          </ul>
+        </div>
+        <div class="proto">
+          <span class="tag">Prototype 2</span>
+          <h3>Raspberry Pi camera</h3>
+          <p>
+            Raspberry Pi with the HQ Camera Module runs a tiny HTTP capture
+            server. The desktop asks for a shot, the Pi takes it, JPEG bytes
+            come back over the same Wi-Fi.
+          </p>
+          <ul>
+            <li>Field-ready headless capture box</li>
+            <li>Same Wi-Fi or Pi hotspot</li>
+            <li>Standard <code>picamera2</code> stack</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Demo placeholder ============ -->
+  <section id="demo">
+    <div class="wrap">
+      <h2>Demo</h2>
+      <p class="lede">
+        A short walk-through of the end-to-end flow: capture &rarr; OCR
+        &rarr; auto-named image on disk.
+      </p>
+
+      <!--
+        HOW TO ADD THE DEMO:
+        Option A) Drop a video file into docs/media/demo.mp4 and replace
+                  this placeholder with:
+                  <video controls poster="media/demo-poster.jpg"
+                         src="media/demo.mp4"></video>
+        Option B) Embed a YouTube link:
+                  <iframe src="https://www.youtube.com/embed/VIDEO_ID"
+                          allowfullscreen></iframe>
+        Option C) Drop an animated GIF into docs/media/demo.gif and use
+                  <img src="media/demo.gif" alt="Demo">
+      -->
+      <div class="placeholder video">
+        <div class="icon">&#9654;</div>
+        <p class="title">Demo video coming soon</p>
+        <p class="hint">
+          Drop a video into <code>docs/media/demo.mp4</code> and swap this
+          placeholder for a <code>&lt;video&gt;</code> tag &mdash; see the
+          HTML comment above for a copy-paste snippet.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Photos placeholder ============ -->
+  <section id="photos">
+    <div class="wrap">
+      <h2>Photos</h2>
+      <p class="lede">
+        The imaging table, whiteboard layout, both camera setups, and
+        real captured drill-core photos will live here.
+      </p>
+
+      <!--
+        HOW TO ADD PHOTOS:
+        Drop JPG/PNG files into docs/media/ and replace each placeholder
+        with an <img> tag, e.g.
+          <img src="media/imaging-table.jpg" alt="Imaging table">
+        The .photo-grid CSS keeps them a consistent size on any device.
+      -->
+      <div class="photo-grid">
+        <div class="placeholder">
+          <div class="icon">&#128247;</div>
+          <p class="title">Imaging table</p>
+          <p class="hint">The PVC pipe mount + core boxes.</p>
+        </div>
+        <div class="placeholder">
+          <div class="icon">&#128241;</div>
+          <p class="title">Smartphone rig</p>
+          <p class="hint">Phone in the mount, IP Camera Lite running.</p>
+        </div>
+        <div class="placeholder">
+          <div class="icon">&#128421;</div>
+          <p class="title">Pi rig</p>
+          <p class="hint">Raspberry Pi + HQ Camera Module.</p>
+        </div>
+        <div class="placeholder">
+          <div class="icon">&#128203;</div>
+          <p class="title">Whiteboard layout</p>
+          <p class="hint">Where each OCR field lives on the board.</p>
+        </div>
+        <div class="placeholder">
+          <div class="icon">&#128194;</div>
+          <p class="title">Sample capture</p>
+          <p class="hint">Real drill-core photo, auto-named.</p>
+        </div>
+        <div class="placeholder">
+          <div class="icon">&#128187;</div>
+          <p class="title">Desktop app</p>
+          <p class="hint">Screenshot of the GUI or CLI in action.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Team roles ============ -->
+  <section id="team">
+    <div class="wrap">
+      <h2>Team roles</h2>
+      <p class="lede">
+        A cross-functional student team spanning software, computer vision,
+        embedded, mechanical, and testing.
+      </p>
+      <div class="team">
+        <div class="role">
+          <div class="role-icon">SW</div>
+          <div>
+            <h4>Software</h4>
+            <p>Desktop app, UI, wireless comms, file management, filename templates.</p>
+          </div>
+        </div>
+        <div class="role">
+          <div class="role-icon">CV</div>
+          <div>
+            <h4>Computer vision</h4>
+            <p>OCR, whiteboard detection, image preprocessing.</p>
+          </div>
+        </div>
+        <div class="role">
+          <div class="role-icon">EM</div>
+          <div>
+            <h4>Embedded</h4>
+            <p>Raspberry Pi programming, camera control, networking.</p>
+          </div>
+        </div>
+        <div class="role">
+          <div class="role-icon">ME</div>
+          <div>
+            <h4>Mechanical</h4>
+            <p>Imaging table, PVC pipe mount, whiteboard placement, lighting.</p>
+          </div>
+        </div>
+        <div class="role">
+          <div class="role-icon">QA</div>
+          <div>
+            <h4>Testing &amp; validation</h4>
+            <p>Accuracy, OCR validation, camera calibration, field testing.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Footer ============ -->
+  <footer>
+    <div class="wrap">
+      <span>MIT License &middot; Automated Core Photography System</span>
+      <span>
+        <a href="https://github.com/michaelcar6464/Automated-Core-Photography-System">GitHub</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>
